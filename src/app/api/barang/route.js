@@ -3,31 +3,86 @@ import { writeFile } from "fs/promises";
 import { NextResponse } from "next/server";
 import path from "path";
 
-export async function GET() {
-  const barang = await prisma.barang.findMany({
-    select: {
-      kode_barang: true,
-      nama_barang: true,
-      kategori: {
-        select: {
-          nama_kategori: true,
+export async function GET(req) {
+  const { searchParams } = new URL(req.url);
+
+  const page = Number(searchParams.get("page")) || 1;
+  const limit = Number(searchParams.get("limit")) || 10;
+  const search = searchParams.get("search") || "";
+  const kategori = searchParams.get("id_kategori");
+  const startDate = searchParams.get("startDate");
+  const endDate = searchParams.get("endDate");
+  const sortBy = searchParams.get("sortBy") || "kode_barang";
+  const order = searchParams.get("order") || "asc";
+
+  const skip = (page - 1) * limit;
+
+  const allowedFields = [
+    "kode_barang",
+    "nama_barang",
+    "harga_barang",
+    "stok_barang",
+    "createdAt",
+  ];
+
+  const safeSortBy = allowedFields.includes(sortBy) ? sortBy : "kode_barang";
+
+  const where = {};
+
+  // Search
+  if (search) {
+    where.OR = [
+      {
+        nama_barang: {
+          contains: search,
         },
       },
-      harga_barang: true,
-      keterangan_barang: true,
-      stok_barang: true,
-      exp_barang: true,
-      status_ketersediaan: true,
-      photo: true,
-      createdAt: true,
-      updatedAt: true,
-    },
+      {
+        keterangan_barang: {
+          contains: search,
+        },
+      },
+    ];
+  }
+
+  // Filter kategori
+  if (kategori && kategori !== "all") {
+    where.id_kategori = Number(kategori);
+  }
+
+  // Filter tanggal input
+  if (startDate || endDate) {
+    where.createdAt = {};
+    if (startDate) {
+      where.createdAt.gte = new Date(startDate);
+    }
+    if (endDate) {
+      where.createdAt.lte = new Date(endDate);
+    }
+  }
+
+  const [data, total] = await Promise.all([
+    prisma.barang.findMany({
+      where,
+      skip,
+      take: limit,
+      orderBy: {
+        [safeSortBy]: order === "desc" ? "desc" : "asc",
+      },
+      include: {
+        kategori: {
+          select: { id_kategori: true, nama_kategori: true },
+        },
+      },
+    }),
+    prisma.barang.count({ where }),
+  ]);
+
+  return NextResponse.json({
+    data,
+    total,
+    totalPages: Math.ceil(total / limit),
   });
-  const safeBarang = barang.map((b) => ({
-    ...b,
-    harga_barang: Number(b.harga_barang),
-  }));
-  return NextResponse.json(safeBarang);
 }
 
 export async function POST(req) {

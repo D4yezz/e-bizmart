@@ -124,16 +124,18 @@ export default function FormEditBarang() {
     }));
   };
 
-  // useEffect(() => {
-  //   console.log(barang);
-  //   console.log(kategori);
-  //   console.log(barang?.kategori.nama_kategori);
-  // }, [barang, kategori, selectedKategori]);
+  useEffect(() => {
+    console.log(barang);
+    console.log(kategori);
+    console.log(barang?.kategori.nama_kategori);
+  }, [barang, kategori, selectedKategori]);
 
   return (
     <Card className={"w-160"}>
       <CardHeader>
-        <CardTitle className="text-2xl font-bold">Tambah Barang</CardTitle>
+        <CardTitle className="text-2xl font-bold">
+          Edit {barang?.nama_barang}
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit}>
@@ -146,7 +148,7 @@ export default function FormEditBarang() {
                   type="text"
                   name="nama_barang"
                   placeholder="Sabun Mandi"
-                  value={barang?.nama_barang}
+                  value={barang?.nama_barang || ""}
                   onChange={handleChange}
                   required
                 />
@@ -155,22 +157,26 @@ export default function FormEditBarang() {
             <Field>
               <FieldLabel htmlFor="photo">Foto Barang</FieldLabel>
               <FieldLabel htmlFor="photo">
-                {!preview ? (
+                {preview ? (
                   <Image
-                    src={barang?.photo}
-                    alt={barang?.nama_barang}
+                    src={preview}
+                    alt="Preview"
+                    width={400}
+                    height={400}
+                    className="w-38 h-30 object-cover rounded"
+                  />
+                ) : barang?.photo ? (
+                  <Image
+                    src={barang.photo}
+                    alt={barang.nama_barang || "Foto barang"}
                     width={400}
                     height={400}
                     className="w-38 h-30 object-cover rounded"
                   />
                 ) : (
-                  <Image
-                    src={preview}
-                    alt={"tes"}
-                    width={400}
-                    height={400}
-                    className="w-38 h-30 object-cover rounded"
-                  />
+                  <div className="w-38 h-30 bg-gray-200 rounded flex items-center justify-center text-xs text-gray-500">
+                    Tidak ada gambar
+                  </div>
                 )}
               </FieldLabel>
               <FieldContent>
@@ -217,7 +223,7 @@ export default function FormEditBarang() {
                     type="number"
                     name="harga_barang"
                     placeholder="20.000"
-                    value={barang?.harga_barang}
+                    value={barang?.harga_barang || ""}
                     onChange={handleChange}
                     required
                   />
@@ -264,7 +270,7 @@ export default function FormEditBarang() {
                     type="number"
                     name="stok_barang"
                     placeholder="10"
-                    value={barang?.stok_barang}
+                    value={barang?.stok_barang || ""}
                     onChange={handleChange}
                     required
                   />
@@ -281,7 +287,7 @@ export default function FormEditBarang() {
                     name="keterangan_barang"
                     placeholder="Max 100 karakter"
                     className={"h-15"}
-                    value={barang?.keterangan_barang}
+                    value={barang?.keterangan_barang || ""}
                     onChange={handleChange}
                     required
                   />
@@ -291,13 +297,14 @@ export default function FormEditBarang() {
             <div className="flex w-120 gap-4">
               <Button
                 onClick={() => router.back()}
+                type="button"
                 variant="destructive"
                 className={"w-1/2"}
               >
                 Cancel
               </Button>
               <Button type="submit" className={"bg-sky-600 w-1/2"}>
-                Tambahkan
+                Simpan
               </Button>
             </div>
           </FieldSet>

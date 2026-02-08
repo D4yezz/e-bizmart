@@ -1,367 +1,155 @@
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Field,
-  FieldContent,
-  FieldLabel,
-  FieldSet,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  InputGroupTextarea,
-} from "@/components/ui/input-group";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
-import axios from "axios";
-import { CirclePlus, X } from "lucide-react";
-import { getToken } from "next-auth/jwt";
-import { useSession } from "next-auth/react";
+"use client";
+
+import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import axios from "axios";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Loader2, Plus, Minus } from "lucide-react";
+import PaymentDrawer from "@/components/views/payment";
 import { toast } from "sonner";
 
-export default function FormBuy() {
+export default function FormBuy({ onSuccess }) {
   const { id } = useParams();
-  const { data: session } = useSession();
-  const [barang, setBarang] = useState(null);
-  const [allBarang, setAllBarang] = useState([]);
-  const [selectedBarang, setSelectedBarang] = useState([
-    {
-      kode_barang: id,
-      harga_barang: 0,
-      quantity: 1,
-    },
-  ]);
-  // const [selectedBarang, setSelectedBarang] = useState("");
-  const [pembayaran, setPembayaran] = useState([]);
-  const [selectedPembayaran, setSelectedPembayaran] = useState("");
+  const [product, setProduct] = useState(null);
   const [quantity, setQuantity] = useState(1);
-  const [totalHarga, setTotalHarga] = useState(0);
-  // const [barangLain, setBarangLain] = useState([]);
-  const getAllBarang = async () => {
-    try {
-      axios.get("/api/barang").then((res) => {
-        setAllBarang(res.data);
-      });
-    } catch (error) {
-      console.error(error);
-    }
-  };
-  const getBarang = async () => {
-    try {
-      axios.get(`/api/barang/${id}`).then((res) => {
-        setBarang(res.data);
-      });
-    } catch (error) {
-      console.error(error);
-    }
-  };
-  const getPembayaran = async () => {
-    try {
-      axios.get(`/api/pembayaran`).then((res) => {
-        setPembayaran(res.data);
-      });
-    } catch (error) {
-      console.error(error);
-    }
-  };
+  const [loading, setLoading] = useState(false);
+  // const [cart, setCart] = useState(null);
+  const [showPaymentDrawer, setShowPaymentDrawer] = useState(false);
+  const [cartItems, setCartItems] = useState(null);
+  const router = useRouter();
+
   useEffect(() => {
-    getAllBarang();
-    getBarang();
-    getPembayaran();
+    const fetchProduct = async () => {
+      if (!id) return;
+      try {
+        setLoading(true);
+        const res = await axios.get(`/api/barang/${id}`);
+        setProduct(res.data);
+      } catch (err) {
+        console.error(err);
+        toast.error("Gagal memuat data produk");
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProduct();
   }, [id]);
 
-  const tambahBarang = () => {
-    setSelectedBarang((prev) => [
-      ...prev,
-      {
-        id_barang: "",
-        harga_barang: 0,
-        quantity: 1,
-      },
-    ]);
-  };
+  const increment = () => setQuantity((q) => Math.max(1, q + 1));
+  const decrement = () => setQuantity((q) => Math.max(1, q - 1));
 
-  const handleBarangChange = (index, value) => {
-    const barangDipilih = allBarang.find(
-      (b) => String(b.kode_barang) === value,
-    );
+  const handleBuy = () => {
+    if (!product) return toast.error("Produk tidak tersedia");
 
-    const updated = [...selectedBarang];
-    updated[index] = {
-      kode_barang: value,
-      harga_barang: barangDipilih?.harga_barang || 0,
+    const item = {
+      kode_barang: product.kode_barang || product.id || id,
+      nama_barang: product.nama_barang || product.name || "Produk",
+      harga_barang: product.harga_barang || product.harga || 0,
+      jumlah_barang: quantity,
     };
 
-    setSelectedBarang(updated);
-  };
-
-  const getAvailableBarang = (currentIndex) => {
-    const usedIds = selectedBarang
-      .filter((_, i) => i !== currentIndex)
-      .map((item) => item.kode_barang);
-
-    return allBarang.filter(
-      (barang) => !usedIds.includes(String(barang.kode_barang)),
-    );
-  };
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-
-    setBarang((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
-
-  const handleQuantityChange = (index, value) => {
-    const updated = [...selectedBarang];
-    updated[index].quantity = Number(value);
-    setSelectedBarang(updated);
-  };
-
-  useEffect(() => {
-    const total = selectedBarang.reduce((sum, item) => {
-      return sum + item.harga_barang * item.quantity;
-    }, 0);
-
-    setTotalHarga(total);
-  }, [selectedBarang]);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (!selectedPembayaran) {
-      toast.error("Pembayaran harus dipilih");
-      return;
-    }
-
-    try {
-      const formData = new FormData();
-
-      for (let i = 0; i < selectedBarang.length; i++) {
-        const totalSatuan = selectedBarang[i].harga_barang * quantity;
-        const formDetail = new FormData();
-        formDetail.append("kode_barang", selectedBarang);
-        formDetail.append("id_user", session.user.id);
-        formDetail.append("jumlah_barang", quantity);
-        formDetail.append("harga_satuan", selectedBarang[i].harga_barang);
-        formDetail.append("total", totalSatuan);
-        const responseDetail = await axios.post(
-          `/api/detail-transaksi`,
-          formDetail,
-        );
-        const totalBayar = () => {
-          const total = selectedBarang[i].harga_barang * quantity;
-          setTotalHarga(total);
-          return total;
-        };
-      }
-      formData.append("id_pembayaran", selectedPembayaran);
-      formData.append("id_user", session.user.id);
-      formData.append("total_harga", totalHarga);
-
-      const response = await axios.post(`/api/penjualan`, formData);
-
-      // const kurangiStok = await axios.put(`/api/barang/${id}`, {});
-
-      toast.success(response.data.message || "Produk berhasil dibeli");
-      router.push("/barang");
-    } catch (error) {
-      console.error(error);
-      toast.error(error.response?.data?.message || "Gagal membeli");
-    }
+    setCartItems(item);
+    setShowPaymentDrawer(true);
   };
 
   return (
-    <Card className={"w-160"}>
-      <CardHeader>
-        <CardTitle className="text-2xl font-bold">Isi Form</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit}>
-          <FieldSet>
-            {/* <Field>
-              <FieldLabel>Nama Barang</FieldLabel>
-              <Select value={selectedBarang} onValueChange={setSelectedBarang}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Pilih Barang" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup className="font-instrument-sans">
-                    {allBarang.map((item) => (
-                      <SelectItem
-                        key={item.kode_barang}
-                        value={String(item.kode_barang)}
-                      >
-                        {item.nama_barang}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field> */}
-            {selectedBarang.map((item, index) => (
-              <Card key={index}>
-                <CardHeader>
-                  <CardAction
-                    onClick={() =>
-                      setSelectedBarang((prev) =>
-                        prev.filter((_, i) => i !== index),
-                      )
-                    }
-                    className={"cursor-pointer"}
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-xl font-bold">Form Pembelian</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="flex items-center gap-2">
+              <Loader2 className="animate-spin" /> Memuat...
+            </div>
+          ) : product ? (
+            <div className="space-y-4">
+              <div>
+                <div className="font-semibold text-lg truncate">
+                  {product.nama_barang}
+                </div>
+                <div className="text-sm text-gray-600">
+                  Rp {product.harga_barang?.toLocaleString("id-ID") || "-"}
+                </div>
+              </div>
+
+              <Separator />
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={decrement}
+                  className="p-2 border rounded"
+                >
+                  <Minus size={16} />
+                </button>
+                <Input
+                  value={quantity}
+                  onChange={(e) =>
+                    setQuantity(Math.max(1, Number(e.target.value || 1)))
+                  }
+                  className="w-20 text-center"
+                />
+                <button
+                  type="button"
+                  onClick={increment}
+                  className="p-2 border rounded"
+                >
+                  <Plus size={16} />
+                </button>
+                <div className="ml-auto font-semibold">
+                  Total: Rp{" "}
+                  {(product.harga_barang * quantity).toLocaleString("id-ID")}
+                </div>
+              </div>
+              <div className="flex w-full justify-between">
+                <div className="flex gap-3">
+                  <Button onClick={handleBuy} className="bg-blue-600">
+                    Beli
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setQuantity(1);
+                    }}
                   >
-                    <X />
-                  </CardAction>
-                </CardHeader>
-                <CardContent className={"space-y-4"}>
-                  <Field>
-                    <FieldLabel>Nama Barang {index + 1}</FieldLabel>
-                    <Select
-                      value={item.kode_barang}
-                      onValueChange={(value) =>
-                        handleBarangChange(index, value)
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Pilih Barang" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup className="font-instrument-sans">
-                          {getAvailableBarang(index).map((barang) => (
-                            <SelectItem
-                              key={barang.kode_barang}
-                              value={String(barang.kode_barang)}
-                            >
-                              {barang.nama_barang}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="quantity">Quantity</FieldLabel>
-                    <FieldContent>
-                      <InputGroup>
-                        <InputGroupInput
-                          id="quantity"
-                          type="number"
-                          name="quantity"
-                          placeholder="10"
-                          value={item.quantity}
-                          onChange={(e) =>
-                            handleQuantityChange(index, e.target.value)
-                          }
-                          required
-                        />
-                      </InputGroup>
-                    </FieldContent>
-                  </Field>
-                </CardContent>
-              </Card>
-            ))}
-            <Button
-              type="button"
-              onClick={tambahBarang}
-              disabled={selectedBarang.length >= allBarang.length}
-            >
-              <CirclePlus /> Tambah barang lainnya
-            </Button>
+                    Reset
+                  </Button>
+                </div>
+                <Button
+                  variant="destructive"
+                  onClick={() => window.history.back()}
+                >
+                  Batal
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div>Produk tidak ditemukan.</div>
+          )}
+        </CardContent>
+      </Card>
 
-            {/* <Field>
-              <FieldLabel htmlFor="harga_barang">
-                Harga Satuan Barang
-              </FieldLabel>
-              <FieldContent>
-                <InputGroup>
-                  <InputGroupInput
-                    id="harga_barang"
-                    type="number"
-                    name="harga_barang"
-                    placeholder="20.000"
-                    value={barang?.harga_barang}
-                    onChange={handleChange}
-                    required
-                  />
-                </InputGroup>
-              </FieldContent>
-            </Field> */}
-            <Field>
-              <FieldLabel>Nama Pembayaran</FieldLabel>
-              <Select
-                value={selectedPembayaran}
-                onValueChange={setSelectedPembayaran}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Pilih Pembayaran" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup className="font-instrument-sans">
-                    {pembayaran.map((item) => (
-                      <SelectItem
-                        key={item.id_pembayaran}
-                        value={String(item.id_pembayaran)}
-                      >
-                        {item.nama_pembayaran}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            {/* <Field>
-              <FieldLabel htmlFor="quantity">Quantity</FieldLabel>
-              <FieldContent>
-                <InputGroup>
-                  <InputGroupInput
-                    id="quantity"
-                    type="number"
-                    name="quantity"
-                    placeholder="10"
-                    value={quantity}
-                    onChange={(e) => setQuantity(e.target.value)}
-                    required
-                  />
-                </InputGroup>
-              </FieldContent>
-            </Field> */}
-            <Field>
-              <FieldLabel htmlFor="total_harga">Total Harga</FieldLabel>
-              <FieldContent>
-                <InputGroup>
-                  <InputGroupInput
-                    id="total_harga"
-                    type="number"
-                    name="total_harga"
-                    value={totalHarga}
-                    readOnly
-                  />
-                </InputGroup>
-              </FieldContent>
-            </Field>
-
-            <Button type="submit">Beli</Button>
-          </FieldSet>
-        </form>
-      </CardContent>
-    </Card>
+      <PaymentDrawer
+        showDrawer={showPaymentDrawer}
+        setShowDrawer={(v) => {
+          setShowPaymentDrawer(v);
+        }}
+        item={product}
+        setCart={setCartItems}
+        onSuccess={() => {
+          setShowPaymentDrawer(false);
+          setCartItems([]);
+          if (typeof onSuccess === "function") onSuccess();
+          router.push("/barang");
+        }}
+        keranjang={false}
+        quantity={quantity}
+      />
+    </>
   );
 }

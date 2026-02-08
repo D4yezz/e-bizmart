@@ -22,24 +22,14 @@ const PAYMENT_ICONS = {
   kredit: HandshakeIcon,
 };
 
-// const PAYMENT_LABELS = {
-//   cash: "Pembayaran Tunai",
-//   transfer: "Transfer Bank",
-//   kredit: "Pembayaran Cicilan",
-// };
-
-// const PAYMENT_DESCRIPTIONS = {
-//   cash: "Bayar tunai saat barang diterima",
-//   transfer: "Transfer ke rekening yang telah disediakan",
-//   kredit: "Cicilan tanpa bunga hingga 12 bulan",
-// };
-
 export default function PaymentDrawer({
   showDrawer,
   setShowDrawer,
-  item,
+  item = [],
   setCart,
   onSuccess,
+  keranjang = true,
+  quantity = 1,
 }) {
   const [payments, setPayments] = useState([]);
   const [selectedPayment, setSelectedPayment] = useState(null);
@@ -69,9 +59,13 @@ export default function PaymentDrawer({
     }
   }, [showDrawer]);
 
-  const totalHarga = item.reduce((acc, curr) => {
-    return acc + curr.harga_barang * curr.jumlah_barang;
-  }, 0);
+  const totalHarga = Array.isArray(item)
+    ? item.reduce(
+        (acc, curr) =>
+          acc + (curr.harga_barang || 0) * (curr.jumlah_barang || 0),
+        0,
+      )
+    : 0;
 
   const handleCheckout = async () => {
     if (!selectedPayment) {
@@ -92,24 +86,32 @@ export default function PaymentDrawer({
       const idPenjualan = penjualanRes.data.data.id_penjualan;
 
       // 2️⃣ INSERT DETAIL TRANSAKSI
-      for (const c of item) {
+      if (keranjang) {
+        for (const c of item) {
+          await axios.post("/api/detail-transaksi", {
+            kode_barang: c.kode_barang,
+            id_penjualan: idPenjualan,
+            jumlah_barang: c.jumlah_barang,
+            harga_satuan: c.harga_barang,
+            total: c.harga_barang * c.jumlah_barang,
+          });
+          await axios.put(`/api/barang/${c.kode_barang}/decrement`, {
+            id_barang: c.kode_barang,
+            jumlah_barang: c.jumlah_barang,
+          });
+        }
+      } else {
         await axios.post("/api/detail-transaksi", {
-          kode_barang: c.kode_barang,
+          kode_barang: item.kode_barang,
           id_penjualan: idPenjualan,
-          jumlah_barang: c.jumlah_barang,
-          harga_satuan: c.harga_barang,
-          total: c.harga_barang * c.jumlah_barang,
+          jumlah_barang: quantity,
+          harga_satuan: item.harga_barang,
+          total: item.harga_barang * quantity,
         });
-        await axios.put(`/api/barang/${c.kode_barang}/decrement`, {
-          id_barang: c.kode_barang,
-          jumlah_barang: c.jumlah_barang,
+        await axios.put(`/api/barang/${item.kode_barang}/decrement`, {
+          id_barang: item.kode_barang,
+          jumlah_barang: quantity,
         });
-        // axios.get(`/api/barang/${c.kode_barang}`).then((res) => {
-        //   const barang = res.data;
-        //   axios.put(`/api/barang/${barang.id}`, {
-        //     stok_barang: barang.stok_barang - c.jumlah_barang,
-        //   });
-        // });
       }
 
       toast.success("Checkout berhasil!");
@@ -124,6 +126,8 @@ export default function PaymentDrawer({
       setIsCheckingOut(false);
     }
   };
+
+  console.log(item);
 
   return (
     <>
@@ -156,38 +160,62 @@ export default function PaymentDrawer({
                 </button>
               </div>
 
-              {/* Content */}
               <div className="flex-1 overflow-y-auto p-4">
                 {/* Tampilkan data item (keranjang/barang) */}
-                {Array.isArray(item) && item.length > 0 && (
-                  <div className="mb-6">
-                    <h3 className="font-semibold mb-2 text-gray-700 text-base">
-                      Daftar Barang
-                    </h3>
-                    <div className="space-y-2">
-                      {item.map((barang, idx) => (
-                        <div
-                          key={barang.kode_barang || idx}
-                          className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2 border border-gray-200"
-                        >
-                          <div className="flex-1 min-w-0">
-                            <div className="font-medium text-sm truncate">
-                              {barang.nama_barang}
+                {keranjang ? (
+                  Array.isArray(item) &&
+                  item.length > 0 && (
+                    <div className="mb-6">
+                      <h3 className="font-semibold mb-2 text-gray-700 text-base">
+                        Daftar Barang
+                      </h3>
+                      <div className="space-y-2">
+                        {item.map((barang, idx) => (
+                          <div
+                            key={barang.kode_barang || idx}
+                            className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2 border border-gray-200"
+                          >
+                            <div className="flex-1 min-w-0">
+                              <div className="font-medium text-sm truncate">
+                                {barang.nama_barang}
+                              </div>
+                              <div className="text-xs text-gray-500">
+                                Jumlah Item: {barang.jumlah_barang || 1}
+                              </div>
                             </div>
-                            <div className="text-xs text-gray-500">
-                              Jumlah Item: {barang.jumlah || 1}
+                            <div className="ml-2 font-semibold text-sm text-gray-800 whitespace-nowrap">
+                              Rp{" "}
+                              {barang.harga_barang
+                                ? barang.harga_barang.toLocaleString("id-ID")
+                                : "-"}
                             </div>
                           </div>
-                          <div className="ml-2 font-semibold text-sm text-gray-800 whitespace-nowrap">
-                            Rp{" "}
-                            {barang.harga_barang
-                              ? barang.harga_barang.toLocaleString("id-ID")
-                              : "-"}
-                          </div>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
+                      <Separator className="my-4" />
                     </div>
-                    <Separator className="my-4" />
+                  )
+                ) : (
+                  <div className="space-y-2 mb-6">
+                    <div
+                      key={item.kode_barang || idx}
+                      className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2 border border-gray-200"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium text-sm truncate">
+                          {item.nama_barang}
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          Jumlah Item: {quantity || "ayam"}
+                        </div>
+                      </div>
+                      <div className="ml-2 font-semibold text-sm text-gray-800 whitespace-nowrap">
+                        Rp{" "}
+                        {item.harga_barang
+                          ? item.harga_barang.toLocaleString("id-ID")
+                          : "-"}
+                      </div>
+                    </div>
                   </div>
                 )}
 

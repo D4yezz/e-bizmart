@@ -36,7 +36,7 @@ export default function AllBarang() {
   const getBarang = async () => {
     try {
       axios.get("/api/barang").then((res) => {
-        setBarang(res.data);
+        setBarang(res.data.data);
       });
     } catch (error) {
       console.error(error);
@@ -103,7 +103,7 @@ export default function AllBarang() {
         <h1 className="my-12 text-5xl font-bold text-white drop-shadow-lg">
           Semua Barang
         </h1>
-        <div className="flex justify-between w-full max-w-6xl gap-6 h-fit 0">
+        <div className="grid grid-cols-3 justify-between w-full max-w-6xl gap-6 h-fit 0">
           {barang.map((item, i) => (
             <div key={i} className="w-full">
               {loading ? (
